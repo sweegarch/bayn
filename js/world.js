@@ -1,10 +1,14 @@
 // Loads the packed model, draws it, and owns light, shadow, sky, water and the folding doors.
 import * as THREE from 'three';
-import * as G from './glsl.js';
+import * as G from './glsl.js?v=12262330';
 
 export const LOW = matchMedia('(pointer:coarse)').matches || innerWidth < 800;
+/** a phone that ran out of memory gets the page reloaded by its browser: the mark is still there, so the second try is drawn lighter. Forgotten as soon as the page is left. */
+let tries = 0, at = ''; try { tries = +sessionStorage.getItem('walk') || 0; at = sessionStorage.getItem('at') || ''; sessionStorage.setItem('walk', tries + 1); addEventListener('pagehide', () => { sessionStorage.removeItem('walk'); }); } catch (e) { /* private mode */ }
+export const LIGHT = tries > 0 || /[?&]light/.test(location.search), STOPPED = tries > 1 ? at || 'the start' : '';
+export const mark = s => { try { sessionStorage.setItem('at', s); } catch (e) { /* private mode */ } };
 export const canvas = document.getElementById('gl');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LIGHT, powerPreference: 'high-performance', stencil: true });
 renderer.autoClear = false; renderer.info.autoReset = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 export const scene = new THREE.Scene(), shadowScene = new THREE.Scene();
 scene.matrixWorldAutoUpdate = shadowScene.matrixWorldAutoUpdate = false;
@@ -12,6 +16,7 @@ export const camera = new THREE.PerspectiveCamera(60, 1, .08, 900);
 
 export const stat = { shadow: 0, dirty: true };
 export let index = null; export const areas = {}; export const movers = {};
+const DEV = /[?&]dev/.test(location.search);
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const U = {
   uSunDir: { value: V3(0, 1, 0) }, uSunCol: { value: V3(1.9, 1.52, 1.10) }, uCam: { value: V3() }, uEve: { value: 0 }, uExpo: { value: 1 }, uTime: { value: 0 }, uHdr: { value: 0 },
@@ -84,7 +89,8 @@ async function load(name) {
   for (let i = 0; i < N; i++) { pos[i * 4 + 3] = b[6 * N + i] | b[7 * N + i] << 8; nrm[i * 4] = b[8 * N + i] << 24 >> 24; nrm[i * 4 + 1] = b[9 * N + i] << 24 >> 24; }
   for (let c = 0; c < 6; c++) { const o = (10 + c) * N, t = c < 3 ? day : eve; let a = 0; for (let i = 0; i < N; i++) { a = a + b[o + i] & 255; t[i * 4 + c % 3] = a; } }
   const p0 = 16 * N; for (const c of m.chunks) { let hw = -1; for (let i = c[2]; i < c[2] + c[3]; i++) { const k = b[p0 + i] | b[p0 + I + i] << 8, v = hw + 1 - k; if (!k) hw = v; idx[i] = v + c[0]; } }
-  const at = { aPos: new THREE.BufferAttribute(pos, 4), aNrm: new THREE.BufferAttribute(nrm, 4, true), aDay: new THREE.BufferAttribute(day, 4, true), aEve: new THREE.BufferAttribute(eve, 4, true) }, ix = new THREE.BufferAttribute(idx, 1);
+  const at = { aPos: new THREE.BufferAttribute(pos, 4, true), aNrm: new THREE.BufferAttribute(nrm, 4, true), aDay: new THREE.BufferAttribute(day, 4, true), aEve: new THREE.BufferAttribute(eve, 4, true) }, ix = new THREE.BufferAttribute(idx, 1);
+  if (!DEV) for (const q of [...Object.values(at), ix]) q.onUpload(function () { this.array = new this.array.constructor(0); });          // the graphics chip has its own copy now
   const own = { uMin: { value: V3(...m.min) }, uSize: { value: V3(...m.size) }, uLight: { value: new THREE.Vector2(...m.light) }, uIn: { value: name === 'site' || name === 'cafe' ? 0 : 1 } };
   const special = {}, VAR = { slats: 'SLATS', desk: 'GLOW', spiral: 'STEPS' }, pick = k => VAR[k] ? special[k] || (special[k] = { s: raw(G.solidVS, G.solidFS, own, { defines: { [VAR[k]]: 1 }, side: THREE.DoubleSide }), d: raw(G.depthVS, G.depthFS, own, { defines: { [VAR[k]]: 1 }, side: THREE.DoubleSide }) }) : null;
   const solid = raw(G.solidVS, G.solidFS, own), depth = raw(G.depthVS, G.depthFS, own, { side: THREE.DoubleSide }), glass = raw(G.solidVS, G.glassFS, own, { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -119,7 +125,7 @@ function buildLeaves(own) {
   const at = g => { g.setAttribute('iPose', inst); g.setAttribute('iSize', siz); g.setAttribute('iDay', lit); g.setAttribute('iEve', lie); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(V3(20, 3, -6), 40); return g; }; at(f);
   const gg = new THREE.InstancedBufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute([w, .016, 0, 1 - w, .016, 0, 1 - w, .984, 0, w, .016, 0, 1 - w, .984, 0, w, .984, 0], 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); at(gg);
   const fr = index.finish.findIndex(q => q[0] === 'frame');
-  const vs = G.COMMON + `in vec3 position,normal; in vec4 iPose; in vec2 iSize; in vec3 iDay,iEve; uniform mat4 viewMatrix,projectionMatrix; out vec3 vP,vN,vO,vDay,vEve; flat out int vF; void main(){ vec3 q=vec3(position.x*iSize.x,position.y*iSize.y+.065,position.z); if(position.x>.0&&position.x<.06) q.x=position.x; if(position.x>.94&&position.x<1.) q.x=iSize.x-(1.-position.x); float c=cos(iPose.w),s=sin(iPose.w); vec3 p=vec3(q.x*c+q.z*s,q.y,-q.x*s+q.z*c)+iPose.xyz; vP=p; vO=q; vN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c); vDay=iDay; vEve=iEve; vF=${fr}; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
+  const vs = G.COMMON + `in vec3 position,normal; in vec4 iPose; in vec2 iSize; in vec3 iDay,iEve; uniform mat4 viewMatrix,projectionMatrix; out vec3 vP,vN,vO,vDay,vEve; out float vFn; void main(){ vec3 q=vec3(position.x*iSize.x,position.y*iSize.y+.065,position.z); if(position.x>.0&&position.x<.06) q.x=position.x; if(position.x>.94&&position.x<1.) q.x=iSize.x-(1.-position.x); float c=cos(iPose.w),s=sin(iPose.w); vec3 p=vec3(q.x*c+q.z*s,q.y,-q.x*s+q.z*c)+iPose.xyz; vP=p; vO=q; vN=vec3(normal.x*c+normal.z*s,normal.y,-normal.x*s+normal.z*c); vDay=iDay; vEve=iEve; vFn=${fr}.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
   const A = new THREE.Mesh(f, raw(vs, G.solidFS, own)), B = new THREE.Mesh(gg, raw(vs, G.glassFS, own, { defines: { LEAF: 1 }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })), C = new THREE.Mesh(f, raw(vs, G.depthFS, own, { side: THREE.DoubleSide })); B.renderOrder = 6;
   for (const x of [A, B, C]) x.matrixAutoUpdate = false; scene.add(A, B); shadowScene.add(C); leaves = { inst, open: new Float32Array(index.units.length).fill(-1) }; setLeaves(new Float32Array(index.units.length).fill(1));
 }
@@ -148,8 +154,8 @@ function buildFar() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); far = new THREE.Mesh(g, raw(G.farVS, G.farFS)); far.frustumCulled = false; far.matrixAutoUpdate = false; scene.add(far);
 }
 /* ---- one sun, one shadow map, redrawn only when something changes ---- */
-let sunCam, depthRT; const SR = 34, focus = V3(1e9, 0, 0);
-function buildShadow() { depthRT = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType), generateMipmaps: false, format: THREE.RedFormat }); depthRT.depthTexture.compareFunction = THREE.LessEqualCompare; depthRT.depthTexture.minFilter = depthRT.depthTexture.magFilter = THREE.LinearFilter; U.uShadow.value = depthRT.depthTexture; sunCam = new THREE.OrthographicCamera(-SR, SR, SR, -SR, 1, 170); U.uShadowOn.value = 1; }
+let sunCam, depthRT; const SR = 34, SM = LIGHT ? 1024 : 2048, focus = V3(1e9, 0, 0);
+function buildShadow() { depthRT = new THREE.WebGLRenderTarget(SM, SM, { depthTexture: new THREE.DepthTexture(SM, SM, THREE.UnsignedShortType), generateMipmaps: false, format: THREE.RedFormat }); depthRT.depthTexture.compareFunction = THREE.LessEqualCompare; depthRT.depthTexture.minFilter = depthRT.depthTexture.magFilter = THREE.LinearFilter; U.uShadow.value = depthRT.depthTexture; sunCam = new THREE.OrthographicCamera(-SR, SR, SR, -SR, 1, 170); U.uShadowOn.value = 1; }
 function drawShadow(cx, cz) {
   const s = U.uSunDir.value; sunCam.position.set(cx, 0, cz).addScaledVector(s, 95); sunCam.lookAt(cx, 0, cz); sunCam.updateMatrixWorld(); sunCam.updateProjectionMatrix();
   U.uShadowM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(sunCam.projectionMatrix).multiply(sunCam.matrixWorldInverse);
@@ -176,12 +182,12 @@ export function draw({ reflect = false, force = false } = {}) {
   const f = V3(0, 0, -1).transformDirection(camera.matrixWorld), cx = Math.round((p.x + f.x * 15) / 5) * 5, cz = Math.round((p.z + f.z * 15) / 5) * 5; if (U.uEve.value < .98 && (stat.dirty || force || cx !== focus.x || cz !== focus.z)) drawShadow(cx, cz);
   U.uReflOn.value = 0;
   if (reflect) {
-    const w = Math.max(2, Math.round(canvas.width * .5)), h = Math.max(2, Math.round(canvas.height * .5)); if (reflRT.width !== w || reflRT.height !== h) reflRT.setSize(w, h);
+    const k = LIGHT ? .3 : .5, w = Math.max(2, Math.round(canvas.width * k)), h = Math.max(2, Math.round(canvas.height * k)); if (reflRT.width !== w || reflRT.height !== h) reflRT.setSize(w, h);
     mir.projectionMatrix.copy(camera.projectionMatrix); mir.projectionMatrixInverse.copy(camera.projectionMatrixInverse); mir.matrixAutoUpdate = false; mir.matrixWorldAutoUpdate = false; mir.matrixWorld.copy(flip).multiply(camera.matrixWorld); mir.matrixWorldInverse.copy(mir.matrixWorld).invert(); U.uReflM.value.copy(mir.projectionMatrix).multiply(mir.matrixWorldInverse);
     const hide = [water, ...scene.children.filter(m => m.renderOrder === 2 || m.renderOrder >= 5)].filter(m => m.visible); for (const e of all) if (e) { e.was = e.mesh.visible; if (!e.bank) e.mesh.visible = false; } hide.forEach(m => m.visible = false); U.uHdr.value = 1; const cam0 = U.uCam.value.clone(); U.uCam.value.set(p.x, -2 - p.y, p.z);
     renderer.setRenderTarget(reflRT); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, mir); renderer.setRenderTarget(null); U.uHdr.value = 0; U.uCam.value.copy(cam0); hide.forEach(m => m.visible = true); for (const e of all) if (e) e.mesh.visible = e.was; U.uReflOn.value = 1;
   }
   renderer.setClearColor(PAPER, 1); renderer.clear(); renderer.render(scene, camera);
 }
-export function resize(scale = 1) { const dpr = Math.min(devicePixelRatio || 1, LOW ? 2 : 1.75) * scale; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); const a = innerWidth / innerHeight; camera.aspect = a; camera.fov = a < .8 ? 78 : a < 1.2 ? 68 : 56; camera.updateProjectionMatrix(); }
+export function resize(scale = 1) { const dpr = Math.min(devicePixelRatio || 1, LOW ? Math.sqrt((LIGHT ? .4e6 : .8e6) / (innerWidth * innerHeight)) : 1.75) * scale; if (canvas.width !== Math.floor(innerWidth * dpr) || canvas.height !== Math.floor(innerHeight * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); } const a = innerWidth / innerHeight; camera.aspect = a; camera.fov = a < .8 ? 78 : a < 1.2 ? 68 : 56; camera.updateProjectionMatrix(); }
 export { THREE, identity, water };

@@ -1,9 +1,9 @@
 // The visitor's side: walking, looking around, captions, loading order, evening.
-import * as W from './world.js';
-import { rooms, pose, roomAt, TOTAL, EYE, KEY as PATH } from './walk.js';
-import { acts, resetActs } from './acts.js';
-import * as O from './open.js';
-import * as B from './map.js';
+import * as W from './world.js?v=12262330';
+import { rooms, pose, roomAt, TOTAL, EYE, KEY as PATH } from './walk.js?v=12262330';
+import { acts, resetActs } from './acts.js?v=12262330';
+import * as O from './open.js?v=12262330';
+import * as B from './map.js?v=12262330';
 const { THREE, U, camera, renderer, stat } = W;
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(Math.max(x, a), b), sst = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches && !/[?&]motion/.test(location.search);
@@ -56,7 +56,7 @@ function envStep() { const j = envJobs[0]; if (!j) return false; if (!j.g) j.g =
 /* ---- captions, dots, sign ---- */
 const ui = {}; const put = (k, v, f) => { if (ui[k] !== v) { ui[k] = v; f(v); } };
 function enterRoom(i) {
-  S.room = i; const r = rooms[i]; $('num').textContent = String(i + 1).padStart(2, '0') + ' of ' + String(rooms.length).padStart(2, '0'); $('room').textContent = r.name; W.useEnv(r.id); pump();
+  S.room = i; const r = rooms[i]; W.mark(r.name); $('num').textContent = String(i + 1).padStart(2, '0') + ' of ' + String(rooms.length).padStart(2, '0'); $('room').textContent = r.name; W.useEnv(r.id); pump();
   $('dots').replaceChildren(...r.stops.map(([t, name]) => { const b = document.createElement('button'); b.setAttribute('aria-label', name); b.onclick = () => glide(r.start + t); return b; }));
 }
 export function glide(T1) { const d = Math.abs(T1 - S.T); S.hold = 2.6; S.endT = 0; did.clear(); if (d < .05) return; S.want = 0; S.rate = 0; S.glide = { a: S.T, b: T1, t: 0, d: clamp(d / 3.6, 1.1, 11) }; wake(); }
@@ -102,8 +102,8 @@ let veilT = 0; function through(fn) { const v = $('veil'); v.classList.add('on')
 async function need(i) { if (loaded(i)) return; $('wait').classList.add('on'); await Promise.all(rooms[i].areas.map(a => W.loadArea(a).then(() => ready.add(a)))); queueEnv(); envJobs.sort((a, b) => (b.id === rooms[i].id) - (a.id === rooms[i].id)); $('wait').classList.remove('on'); }
 export function jump(T, fresh = true) { through(async () => { $('end').hidden = true; if (S.auto) keepScreen(true); if (fresh) resetActs(); await need(roomAt(T)); toWalk(T); }); }
 function hint() { $('hint').textContent = S.auto ? 'It walks by itself, touch to look around' : 'Press play to walk, drag to look around'; $('hint').classList.add('on'); setTimeout(() => $('hint').classList.remove('on'), 7000); }
-export function begin() { setAuto(!calm); $('start').classList.add('off'); $('qr').style.opacity = 0; if (calm) { through(() => { toWalk(0); hint(); }); return; } S.t = 0; show('open'); }
-export function finish() { setEvening(true); setWant(0); const q = pose(S.T, {}); q.yaw -= S.yaw; q.pitch += S.pit; while (q.yaw > Math.PI) q.yaw -= 2 * Math.PI; while (q.yaw < -Math.PI) q.yaw += 2 * Math.PI; if (calm) { through(() => { O.still(); ending(); }); return; } O.startFold(q); S.t = 0; show('fold'); }
+export function begin() { setAuto(!calm); $('start').classList.add('off'); $('qr').style.opacity = 0; if (calm) { through(() => { toWalk(0); hint(); }); return; } S.t = 0; show('open'); W.mark('opening'); }
+export function finish() { setEvening(true); setWant(0); const q = pose(S.T, {}); q.yaw -= S.yaw; q.pitch += S.pit; while (q.yaw > Math.PI) q.yaw -= 2 * Math.PI; while (q.yaw < -Math.PI) q.yaw += 2 * Math.PI; if (calm) { through(() => { O.still(); ending(); }); return; } O.startFold(q); S.t = 0; show('fold'); W.mark('ending'); }
 function skip() { if (S.mode === 'open') through(() => { if (S.mode === 'open') { toWalk(0); hint(); } }); else if (S.mode === 'fold') through(() => { if (S.mode === 'fold') { O.still(); ending(); } }); }
 function ending() {
   show('end'); keepScreen(false); const e = $('end'), li = (r, done) => { const b = document.createElement('button'); b.textContent = done ? r.act.done : r.name; b.onclick = () => { S.eve = S.eveTo = 0; setEvening(false); jump(r.start + Math.max(0, r.act.from - .2)); }; return b; };
@@ -139,18 +139,20 @@ const nearWater = () => S.mode === 'walk' ? camera.position.z < -23.5 || camera.
 function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) return; const dt = last ? Math.min((now - last) / 1000, .1) : 1 / 60; if (S.awake <= 0 && ((nf++ & 1) || ((S.mode === 'start' || S.mode === 'end') && !envJobs.length))) return; last = now; S.awake--;
   if (!calm || S.awake > 0) U.uTime.value += dt; step(dt); const job = envStep(); see(); W.draw({ reflect: nearWater() });
-  if (S.awake > 0 && !job && dt < .09) { slow = slow * .96 + dt * .04; if (++S.idle > 90) { if (slow > .030 && S.scale > .65) { S.scale -= .12; W.resize(S.scale); S.idle = 0; } else if (slow < .0175 && S.scale < 1 && S.idle > 600) { S.scale = Math.min(1, S.scale + .12); W.resize(S.scale); S.idle = 0; } } }
+  if (S.awake > 0 && !job && dt < .09) { slow = slow * .96 + dt * .04; if (++S.idle > 90) { if (slow > .030 && S.scale > .65) { S.scale -= .12; W.resize(S.scale); S.idle = 0; } else if (!W.LOW && slow < .0175 && S.scale < 1 && S.idle > 600) { S.scale = Math.min(1, S.scale + .12); W.resize(S.scale); S.idle = 0; } } }
 }
-addEventListener('resize', () => { W.resize(S.scale); if (S.mode === 'start' || S.mode === 'end') O.still(); wake(); });
+W.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!W.LIGHT) location.replace(location.pathname + '?light'); else { $('fail').hidden = false; $('fail').textContent = 'This phone ran out of memory. Please close other apps and open the walk again.'; } });       // too much for this phone: once more, drawn lighter
+let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { W.resize(S.scale); if (S.mode === 'start' || S.mode === 'end') O.still(); wake(); }, 150); });          // phones are slow to give back an old picture, so ask for a new one only once
 
 /* ---- start ---- */
 export const api = { PATH, see, W, S, O, B, openMap, pick, jump, begin, finish, skip, ending, toWalk, white, acts, rooms, TOTAL, pose, place, step, moveParts, glide, setEvening, envJobs, envStep, ready, loaded, enterRoom, expoAt, wake, loadAll: async () => { for (const a of W.index.areas) { await W.loadArea(a.name); ready.add(a.name); } queueEnv(); } };
 (async () => {
+  if (W.STOPPED) { $('start').classList.add('off'); const f = $('fail'), b = document.createElement('button'); f.hidden = false; f.textContent = 'The walk stopped on this phone (' + W.STOPPED + '). Please close other apps, then try again.'; b.textContent = 'Try again'; b.onclick = () => { location.replace(location.pathname + '?light'); }; f.append(b); return; }
   try {
-    W.resize(); await W.init(); await W.loadVis(PATH); S.room = 0; await pumpFirst(); enterRoom(0); O.build(); B.build(pick); place(0); moveParts(0);
+    W.mark('loading'); W.resize(); await W.init(); await W.loadVis(PATH); S.room = 0; await pumpFirst(); enterRoom(0); O.build(); B.build(pick); place(0); moveParts(0); W.mark('preparing');
     for (const on of [false, true]) { W.setCut(on); await renderer.compileAsync(W.scene, camera); }                    // both sets of shaders are ready before anyone can press Enter
     while (envJobs.length && envStep()); O.whole(); place(0); step(0); W.draw({ reflect: true }); O.openAt(4); W.draw({ reflect: true }); O.still(); step(0); W.draw(); $('qr').style.opacity = 0;
-    const b = $('enter'); b.disabled = false; b.firstChild.textContent = 'Enter'; b.onclick = begin;    requestAnimationFrame(frame); pump();
+    const b = $('enter'); b.disabled = false; b.firstChild.textContent = 'Enter'; b.onclick = begin; W.mark('ready');    requestAnimationFrame(frame); pump();
   } catch (e) { console.error(e); $('fail').hidden = false; $('fail').textContent = 'The walk could not start on this phone. Please update the browser and try again.'; $('start').classList.add('off'); }
 })();
 async function pumpFirst() { for (const a of rooms[0].areas) { await W.loadArea(a); ready.add(a); } queueEnv(); }

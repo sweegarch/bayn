@@ -1,9 +1,9 @@
 // The opening: the squares stand up, take the real roof heights, and a thin brass line turns them into the building from the ground up.
 // The ending runs the same thing backwards after a flight over the roofs.
-import * as W from './world.js';
-import * as G from './glsl.js';
-import { qr, layout } from './qr.js';
-import { pose, TOTAL } from './walk.js';
+import * as W from './world.js?v=12262330';
+import * as G from './glsl.js?v=12262330';
+import { qr, layout } from './qr.js?v=12262330';
+import { pose, TOTAL } from './walk.js?v=12262330';
 const { THREE, U, camera, scene, raw } = W, D = Math.PI / 180;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), sst = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, soft = x => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
 const N = qr.n, SIDE = 96, M = SIDE / N, CX = -3, CY = 1;                 // the code covers the whole site, map north up

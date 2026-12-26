@@ -1,6 +1,6 @@
 // Bird's-eye view: the whole building from above, one numbered pin per room. The camera backs off until every pin fits this screen.
-import * as W from './world.js';
-import { rooms } from './walk.js';
+import * as W from './world.js?v=12262330';
+import { rooms } from './walk.js?v=12262330';
 const { THREE, camera } = W, D = Math.PI / 180, box = document.getElementById('pins'), list = document.getElementById('legend'), E = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3();
 let P = [], key = '', fit = null; const soft = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export function build(tap) {

@@ -35,12 +35,12 @@ vec3 sway(vec3 p,float flex){ if(flex<.01) return p; float a=flex*flex; float t=
   for(int i=0;i<4;i++){ vec4 b=uBrush[i]; if(b.w>0.001){ vec2 d=p.xz-b.xy; float k=exp(-dot(d,d)*1.1)*b.w*a; q.x+=k*b.z*.9; q.z+=k*(d.y>0.?.25:-.25); q.y-=k*.22; } } return q; }
 `;
 export const solidVS = COMMON + DECODE + SWAY + /* glsl */`
-out vec3 vP,vN,vO,vDay,vEve; flat out int vF; out float vX; uniform int uGlowF;
+out vec3 vP,vN,vO,vDay,vEve; out float vFn; out float vX; uniform int uGlowF;
 #ifdef SLATS
 uniform vec3 uSlat;
 vec2 slat(vec2 q,float z,bool dir){ float i=floor((z-uSlat.x)/uSlat.y+.5), c=uSlat.x+i*uSlat.y, k=i/27.*.55, a=1.1*sst(k,k+.45,uSlat.z), s=sin(a), o=cos(a); if(!dir) q-=vec2(c,9.515); q=vec2(q.x*o+q.y*s,-q.x*s+q.y*o); return dir?q:q+vec2(c,9.515); }
 #endif
-void main(){ float w=aPos.w; float fx=floor(w/256.); vF=int(w-fx*256.+.5); vec3 p=aPos.xyz/65535.*uSize+uMin; vO=p; vec3 n=octN(aNrm.xy);
+void main(){ float w=floor(aPos.w*65535.+.5); float fx=floor(w/256.); int vF=int(w-fx*256.+.5); vFn=float(vF); vec3 p=aPos.xyz*uSize+uMin; vO=p; vec3 n=octN(aNrm.xy);
 #ifdef SLATS
   float z0=p.z; p.zy=slat(p.zy,z0,false); n.zy=slat(n.zy,z0,true);
 #endif
@@ -56,7 +56,9 @@ float shadow(vec3 p,vec3 n,float nl){ if(uShadowOn<.5) return 1.; vec3 q=(uShado
 vec3 env(vec3 p,vec3 r,float lod){ vec3 s=skyBase(vec3(r.x,abs(r.y),r.z)); if(uEnvOn>.5 && uIn>.5 && (any(lessThan(p,uBoxMin-.3))||any(greaterThan(p,uBoxMax+.3)))) return textureLod(uEnv,r,max(lod,3.5)).rgb; if(uEnvOn>.5 && all(greaterThan(p,uBoxMin-.3)) && all(lessThan(p,uBoxMax+.3))){ vec3 a=(uBoxMax-p)/r,b=(uBoxMin-p)/r,m=max(a,b); float t=min(min(m.x,m.y),m.z); vec3 q=p+r*t-uEnvPos; return textureLod(uEnv,q,lod).rgb; } return s; }
 `;
 export const solidFS = COMMON + SHADE + /* glsl */`
-in vec3 vP,vN,vO,vDay,vEve; flat in int vF; out vec4 o;
+in vec3 vP,vN,vO,vDay,vEve; in float vFn; out vec4 o;
+#define vF int(vFn+.5)
+
 uniform float uGlow,uStepH,uShK;
 #ifdef GLOW
 uniform vec4 uTouch;
@@ -98,14 +100,16 @@ export const depthVS = COMMON + DECODE + SWAY + /* glsl */`
 #ifdef SLATS
 uniform vec3 uSlat;
 #endif
-void main(){ float fx=floor(aPos.w/256.); vec3 p=aPos.xyz/65535.*uSize+uMin;
+void main(){ float fx=floor(floor(aPos.w*65535.+.5)/256.); vec3 p=aPos.xyz*uSize+uMin;
 #ifdef SLATS
   float i=floor((p.z-uSlat.x)/uSlat.y+.5), c=uSlat.x+i*uSlat.y, k=i/27.*.55, a=1.1*sst(k,k+.45,uSlat.z); vec2 q=p.zy-vec2(c,9.515); p.zy=vec2(q.x*cos(a)+q.y*sin(a),-q.x*sin(a)+q.y*cos(a))+vec2(c,9.515);
 #endif
   p=(modelMatrix*vec4(p,1.)).xyz; p=sway(p,fx/255.); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 export const depthFS = `precision mediump float; out vec4 o; void main(){ o=vec4(1.); }`;
 export const glassFS = COMMON + SHADE + /* glsl */`
-in vec3 vP,vN,vO,vDay,vEve; flat in int vF; out vec4 o; uniform int uMeshF,uGlowF,uRailF,uRailC; uniform float uStepH;
+in vec3 vP,vN,vO,vDay,vEve; in float vFn; out vec4 o;
+#define vF int(vFn+.5)
+ uniform int uMeshF,uGlowF,uRailF,uRailC; uniform float uStepH;
 #ifndef LEAF
 in float vX;
 #endif
@@ -149,7 +153,7 @@ export const farFS = COMMON + /* glsl */`in vec3 vP,vC; out vec4 o; void main(){
 }`;
 
 // shadow of the hanging pieces: the same geometry, projected on the floor from a lamp in the roof
-export const castVS = COMMON + DECODE + /* glsl */`uniform vec3 uLamp; out float vK; void main(){ vec3 p=(modelMatrix*vec4(aPos.xyz/65535.*uSize+uMin,1.)).xyz; float h=.016, t=(uLamp.y-h)/(uLamp.y-p.y); vec3 q=uLamp+(p-uLamp)*t; vK=sst(6.5,1.5,length(q.xz-vec2(-13.8,-12.4)))*sst(6.2,.5,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(q.x,h,q.z,1.); }`;
+export const castVS = COMMON + DECODE + /* glsl */`uniform vec3 uLamp; out float vK; void main(){ vec3 p=(modelMatrix*vec4(aPos.xyz*uSize+uMin,1.)).xyz; float h=.016, t=(uLamp.y-h)/(uLamp.y-p.y); vec3 q=uLamp+(p-uLamp)*t; vK=sst(6.5,1.5,length(q.xz-vec2(-13.8,-12.4)))*sst(6.2,.5,p.y); gl_Position=projectionMatrix*viewMatrix*vec4(q.x,h,q.z,1.); }`;
 export const castFS = /* glsl */`precision highp float; in float vK; out vec4 o; uniform float uCast; void main(){ o=vec4(.02,.03,.08,vK*uCast); }`;
 // the sheet on the drawing table
 export const paperVS = COMMON + /* glsl */`in vec3 position; in vec2 uv; uniform mat4 viewMatrix,projectionMatrix; out vec2 vU; out vec3 vP; void main(){ vU=uv; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;

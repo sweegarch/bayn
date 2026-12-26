@@ -1,7 +1,7 @@
 // The one thing to do in each room. down() returns true only when the finger is on the object itself; anywhere else still looks around.
-import { U, THREE, scene, setMover, raw, loadedArea } from './world.js';
-import * as G from './glsl.js';
-import { S } from './tour.js';
+import { U, THREE, scene, setMover, raw, loadedArea } from './world.js?v=12262330';
+import * as G from './glsl.js?v=12262330';
+import { S } from './tour.js?v=12262330';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), hit = V(), plane = new THREE.Plane(), UP = V(0, 1, 0), m = new THREE.Matrix4(), m2 = new THREE.Matrix4();
 const flat = (ray, h) => { plane.set(UP, -h); return ray.intersectPlane(plane, hit); };
 // boxes are given in plan metres: x0, y0, z0, x1, y1, z1
