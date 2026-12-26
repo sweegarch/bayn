@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BAYN</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f3eee3">
+<meta name="description" content="Walk through BAYN on your phone.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/tour.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body class="start">
+<canvas id="gl" aria-label="3D walk through the building"></canvas>
+
+<header id="cap" aria-live="polite"><span id="num"></span><h2 id="room"></h2><p id="say"></p></header>
+
+<nav id="side" aria-label="View">
+  <button id="map" aria-label="Bird's-eye view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
+  <button id="eve" aria-label="Evening" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/></svg></button>
+</nav>
+
+<div id="pins" role="group" aria-label="Rooms"></div>
+<div id="legend"></div>
+<div id="sign" role="status"><i></i><span></span></div>
+<div id="dots" role="group" aria-label="Stops in this room"></div>
+<div id="bar">
+  <button id="back" aria-label="Walk back"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+  <button id="walk" aria-label="Walk"><svg viewBox="0 0 24 24"><path class="play" d="M8 5.200 18.500 12 8 18.800z"/><path class="stop" d="M8.800 6v12M15.200 6v12"/></svg></button>
+  <button id="fin" hidden>Finish</button>
+</div>
+<p id="hint">It walks by itself, touch to look around</p>
+<p id="wait" role="status">Preparing the model</p>
+
+<svg id="qr" aria-hidden="true"></svg>
+<section id="start" aria-label="Start">
+  <div class="card">
+    <svg class="word" viewBox="0 0 330 72" role="img" aria-label="BAYN"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="miter" stroke-miterlimit="8"><path d="M5.500 5.500V66.500H34a16 16 0 0 0 0-32H5.500H30a14.500 14.500 0 0 0 0-29H5.500z"/><path d="M85 72 113 6.500 141 72"/><path d="M168 0 194 36 220 0M194 36V72"/><path d="M256.500 72V9L312.500 63V0"/></g><path d="M100 52h26" stroke="#8fb0d6" stroke-width="7"/></svg>
+    <p class="sub">A walk through the building.</p>
+    <button id="enter" class="big" disabled><span>Preparing the model</span></button>
+    <p class="how">It walks by itself. Touch the screen to stop and look around.</p>
+  </div>
+</section>
+
+<section id="end" aria-label="End" hidden>
+  <div class="card">
+    <svg class="word" viewBox="0 0 330 72" role="img" aria-label="BAYN"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="miter" stroke-miterlimit="8"><path d="M5.500 5.500V66.500H34a16 16 0 0 0 0-32H5.500H30a14.500 14.500 0 0 0 0-29H5.500z"/><path d="M85 72 113 6.500 141 72"/><path d="M168 0 194 36 220 0M194 36V72"/><path d="M256.500 72V9L312.500 63V0"/></g><path d="M100 52h26" stroke="#8fb0d6" stroke-width="7"/></svg>
+    <h3 id="triedH"></h3><div id="tried" class="chips"></div>
+    <h3 id="leftH"></h3><div id="left" class="chips"></div>
+    <button id="again" class="big">Walk again</button>
+    <p class="how">The code on this screen is live. Let someone else scan it.</p>
+  </div>
+</section>
+<button id="skip">Skip</button>
+<div id="veil" aria-hidden="true"></div>
+<p id="fail" hidden></p>
+<script>if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap") && window.DecompressionStream)) { var f = document.getElementById("fail"); f.hidden = false; f.textContent = "This walk needs a newer browser. Please update your phone, or open the page in the latest Safari or Chrome."; document.getElementById("start").style.display = "none"; }</script>
+<script type="module" src="js/qr.js"></script>
+<script type="module" src="js/tour.js"></script>
+<noscript><p id="fail">This walk needs JavaScript.</p></noscript>
+</body>
+</html>
